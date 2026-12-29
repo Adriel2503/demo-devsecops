@@ -1,0 +1,141 @@
+name: DevSecOps
+
+# Pull request: revisa el cambio. Al unirlo a main: UAT y luego pre-produccion.
+# Por defecto corre en modo simulado, sin gastar. Ver .github/README.md
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'real usa la IA y gasta saldo'
+        type: choice
+        options: [simulado, real]
+        default: simulado
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-${{ github.ref }}
+
+env:
+  MODO: ${{ inputs.modo || vars.MODO_SEGURIDAD || 'simulado' }}
+  PYTHONUTF8: '1'
+
+jobs:
+  pull-request:
+    name: 1. Pull Request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Instalar Strix
+        run: pip install --quiet strix-agent==1.6.1
+      - name: Tomar las reglas
+        run: |
+          # Desde main, para que un PR no pueda cambiar las reglas que lo evaluan.
+          mkdir -p "$RUNNER_TEMP/reglas"
+          git archive origin/main .github/seguridad | tar -x -C "$RUNNER_TEMP/reglas"
+      - name: Revisar y decidir
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          CODIGO: ${{ github.workspace }}
+          SALIDA: ${{ runner.temp }}/reporte
+          BASE: origin/main
+        run: bash "$RUNNER_TEMP/reglas/.github/seguridad/etapa.sh" pr "$MODO"
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-pull-request
+          path: |
+            ${{ runner.temp }}/reporte/*.pdf
+            ${{ runner.temp }}/reporte/RESUMEN.md
+            ${{ runner.temp }}/reporte/resultado.json
+          if-no-files-found: warn
+
+  uat:
+    name: 2. UAT
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Instalar Strix
+        run: pip install --quiet strix-agent==1.6.1
+      - name: Tomar las reglas
+        run: |
+          mkdir -p "$RUNNER_TEMP/reglas"
+          git archive HEAD .github/seguridad | tar -x -C "$RUNNER_TEMP/reglas"
+      - name: Revisar y decidir
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          CODIGO: ${{ github.workspace }}
+          SALIDA: ${{ runner.temp }}/reporte
+          BASE: origin/main
+        run: bash "$RUNNER_TEMP/reglas/.github/seguridad/etapa.sh" uat "$MODO"
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-uat
+          path: |
+            ${{ runner.temp }}/reporte/*.pdf
+            ${{ runner.temp }}/reporte/RESUMEN.md
+            ${{ runner.temp }}/reporte/resultado.json
+          if-no-files-found: warn
+
+  preprod:
+    name: 3. Pre-produccion
+    if: github.event_name != 'pull_request'
+    needs: uat
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Instalar Strix
+        run: pip install --quiet strix-agent==1.6.1
+      - name: Tomar las reglas
+        run: |
+          mkdir -p "$RUNNER_TEMP/reglas"
+          git archive HEAD .github/seguridad | tar -x -C "$RUNNER_TEMP/reglas"
+      - name: Revisar y decidir
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          CODIGO: ${{ github.workspace }}
+          SALIDA: ${{ runner.temp }}/reporte
+          BASE: origin/main
+        run: bash "$RUNNER_TEMP/reglas/.github/seguridad/etapa.sh" preprod "$MODO"
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reporte-preprod
+          path: |
+            ${{ runner.temp }}/reporte/*.pdf
+            ${{ runner.temp }}/reporte/RESUMEN.md
+            ${{ runner.temp }}/reporte/resultado.json
+          if-no-files-found: warn

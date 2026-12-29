@@ -1,0 +1,4 @@
+Escribe en español el título, la descripción, el impacto y la solución de cada hallazgo, y también el informe final.
+Mantén en su idioma original el código, los nombres de archivos, las rutas y los identificadores CVE y CWE.
+En cada hallazgo de código indica siempre el archivo y las líneas exactas.
+Cuando revises solo los cambios de una rama, incluye también las dependencias agregadas o actualizadas.
