@@ -21,7 +21,7 @@ Para el modo **real**:
 2. Para UAT y pre-producción: pestaña **Actions > DevSecOps > Run workflow** y elige `real`.
 3. Para los PR: en la pestaña **Variables** crea `MODO_SEGURIDAD` con el valor `real`. Ojo: desde ahí **cada PR y cada unión a main gasta saldo**.
 
-Strix tiene un tope de 1 USD por corrida. Shannon no tiene tope: la vez pasada costó 2.48 USD.
+Strix tiene un tope de 2 USD por corrida. Shannon no tiene tope: la vez pasada costó 2.48 USD.
 
 ## Cómo mostrar la demo
 

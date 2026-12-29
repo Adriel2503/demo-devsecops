@@ -7,7 +7,7 @@ etapa=$1 modo=$2
 reglas=$(cd "$(dirname "$0")" && pwd)
 PY=${PYTHON:-python}
 MODELO=deepseek/deepseek-v4.1-flash
-TOPE=1 # USD por corrida de Strix. Shannon no tiene tope.
+TOPE=2 # USD por corrida de Strix. Shannon no tiene tope.
 URL=http://host.docker.internal:3000
 mkdir -p "$SALIDA"
 SALIDA=$(cd "$SALIDA" && pwd)
